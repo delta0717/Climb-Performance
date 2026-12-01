@@ -57,30 +57,32 @@ input:focus-visible{outline:2px solid var(--focus);outline-offset:0}
 .label{font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:12px 2px 6px}
 
 .row{display:grid;gap:8px}
-.inputs{grid-template-columns:1fr 1fr}
+.inputs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .inputs .gs{grid-column:1/-1}
-.results{grid-template-columns:1fr 1fr}
+.results{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @media (min-width:520px){
-  .inputs{grid-template-columns:1fr 1fr 1fr}
+  .inputs{grid-template-columns:repeat(3,minmax(0,1fr))}
   .inputs .gs{grid-column:auto}
 }
 
 .card{
-  background:var(--panel);border:var(--bw) solid var(--border);border-radius:14px;padding:8px 12px 6px;
-  transition:border-color .12s
+  background:var(--panel);border:var(--bw) solid var(--border);border-radius:14px;padding:8px 12px 6px;min-width:0;
+  transition:border-color .12s;cursor:text
 }
 .card:focus-within{border-color:var(--accent)}
 .card.src{border-color:var(--accent)}
+.card{display:flex;flex-direction:column}
+.card .field{margin:auto 0}
 .card label{display:block;color:var(--muted);font-size:.78rem;font-weight:600}
 .field{display:flex;align-items:baseline;gap:8px;min-width:0}
 .field input{
   flex:0 1 auto;min-width:1ch;max-width:100%;background:transparent;border:0;color:var(--text);
   font:inherit;font-variant-numeric:tabular-nums;font-weight:700;
-  font-size:clamp(1.7rem,6.4vw,2.3rem);line-height:1.2;padding:2px 6px;margin:0 -6px;border-radius:10px
+  font-size:var(--fs,2rem);line-height:1.1;padding:2px 6px;margin:0 -6px;border-radius:10px
 }
 .field input::placeholder{color:var(--muted);opacity:.45}
-.unit{font-size:1rem;color:var(--muted);font-weight:600;white-space:nowrap}
-.results .field input{font-size:clamp(1.9rem,7vw,2.6rem);color:var(--accent)}
+.unit{font-size:max(.9rem,calc(var(--fs,2rem)*.42));color:var(--muted);font-weight:600;white-space:nowrap}
+.results .field input{color:var(--accent)}
 
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}
 .chip{
@@ -105,10 +107,6 @@ td.v{font-weight:700}
 }
 
 footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
-@media (max-height:480px) and (orientation:landscape){
-  .field input{font-size:1.7rem}
-  .results .field input{font-size:1.9rem}
-}
 </style>
 </head>
 <body>
@@ -162,7 +160,7 @@ footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
   </div>
 
   <footer>
-    gradient = tan(slope) &middot; ft/NM = gradient &times; 6076.12 &middot; ft/min = ft/NM &times; GS &divide; 60. Rule of thumb: ft/min &asymp; GS &times; gradient% &times; 1.01. Planning aid only; always use approved charts and procedures. Works offline once installed. V5
+    gradient = tan(slope) &middot; ft/NM = gradient &times; 6076.12 &middot; ft/min = ft/NM &times; GS &divide; 60. Rule of thumb: ft/min &asymp; GS &times; gradient% &times; 1.01. Planning aid only; always use approved charts and procedures. Works offline once installed. V6
   </footer>
 </div>
 
@@ -197,17 +195,47 @@ footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
   var ruler = document.createElement('span');
   ruler.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre';
   document.body.appendChild(ruler);
-  function fit(k){
-    var i = el[k], cs = getComputedStyle(i);
-    ruler.style.fontFamily = cs.fontFamily;
-    ruler.style.fontSize = cs.fontSize;
-    ruler.style.fontWeight = cs.fontWeight;
+  function measure(text, weight, size){
+    ruler.style.fontFamily = getComputedStyle(document.body).fontFamily;
+    ruler.style.fontWeight = weight;
+    ruler.style.fontSize = size + 'px';
     ruler.style.fontVariantNumeric = 'tabular-nums';
-    ruler.textContent = i.value || i.placeholder || '0';
-    i.style.width = (ruler.getBoundingClientRect().width + 13) + 'px';
+    ruler.textContent = text;
+    return ruler.getBoundingClientRect().width;
   }
-  function fitAll(){ all.forEach(fit); }
+  // Typical longest value per box; the text is sized so this fills the box.
+  var CAP  = {gs:'888', pct:'8.88', deg:'8.88', ftnm:'888.8', fpm:'8888'};
+  var CARD = {gs:'c-gs', pct:'c-pct', deg:'c-deg', ftnm:'c-ftnm', fpm:'c-fpm'};
+  function layout(k){
+    var card = document.getElementById(CARD[k]), i = el[k];
+    var unit = card.querySelector('.unit'), cs = getComputedStyle(card);
+    var avail = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 9;
+    var REF = 100;
+    var tw = Math.max(measure(CAP[k],700,REF), measure(i.value,700,REF)) / REF;
+    var uw = measure(unit.textContent,600,REF) / REF;
+    var f = avail / (tw + 0.42*uw);
+    if (0.42*f < 14.4) f = (avail - uw*14.4) / tw;
+    f *= 0.97;
+    // limit by screen so phones stay modest and short landscape screens don't overflow
+    var cap = Math.max(32, Math.min(innerWidth*0.1, innerHeight*0.17, 130));
+    return Math.max(20, Math.min(f, cap));
+  }
+  function apply(k, f){
+    document.getElementById(CARD[k]).style.setProperty('--fs', f.toFixed(1) + 'px');
+    // size the input to its text so the unit sits right next to the number
+    el[k].style.width = (measure(el[k].value || el[k].placeholder || '0', 700, f) + 13) + 'px';
+  }
+  // boxes in the same row share one text size so they look even
+  var GROUPS = [['gs','pct','deg'], ['ftnm','fpm']];
+  function fitAll(){
+    GROUPS.forEach(function(g){
+      var f = Math.min.apply(null, g.map(layout));
+      g.forEach(function(k){ apply(k, f); });
+    });
+  }
   window.addEventListener('resize', fitAll);
+  window.addEventListener('orientationchange', function(){ setTimeout(fitAll, 150); });
+  window.addEventListener('load', fitAll);
 
   function setSrc(k){
     src = k;
@@ -260,12 +288,19 @@ footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
     });
   }
 
+  all.forEach(function(k){
+    document.getElementById(CARD[k]).addEventListener('click', function(e){
+      if (e.target.closest('button') || e.target === el[k]) return;
+      el[k].focus();
+    });
+  });
+
   ids.forEach(function(k){
     el[k].addEventListener('input', function(){ setSrc(k); update(); });
-    el[k].addEventListener('focus', function(){ var t=el[k]; setTimeout(function(){ try{t.select();}catch(e){} },0); });
+    el[k].addEventListener('focus', function(){ var t=el[k]; setTimeout(function(){ if(document.activeElement===t){ try{t.select();}catch(e){} } },0); });
   });
   el.gs.addEventListener('input', update);
-  el.gs.addEventListener('focus', function(){ setTimeout(function(){ try{el.gs.select();}catch(e){} },0); });
+  el.gs.addEventListener('focus', function(){ setTimeout(function(){ if(document.activeElement===el.gs){ try{el.gs.select();}catch(e){} } },0); });
 
   var chips = document.getElementById('gschips');
   [140,160,180,200,250,300].forEach(function(s){
