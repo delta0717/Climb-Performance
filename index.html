@@ -51,7 +51,8 @@ h1 small{display:block;font-weight:400;color:var(--muted);font-size:.72rem;lette
 }
 .toggle[aria-checked="true"] .sw{background:var(--accent)}
 .toggle[aria-checked="true"] .sw::after{transform:translateX(18px);background:var(--accent-text)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input:focus-visible{outline:2px solid var(--focus);outline-offset:0}
 
 .label{font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:12px 2px 6px}
 
@@ -71,11 +72,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-
 .card:focus-within{border-color:var(--accent)}
 .card.src{border-color:var(--accent)}
 .card label{display:block;color:var(--muted);font-size:.78rem;font-weight:600}
-.field{display:flex;align-items:baseline;gap:3px;min-width:0;overflow:hidden}
+.field{display:flex;align-items:baseline;gap:8px;min-width:0}
 .field input{
   flex:0 1 auto;min-width:1ch;max-width:100%;background:transparent;border:0;color:var(--text);
   font:inherit;font-variant-numeric:tabular-nums;font-weight:700;
-  font-size:clamp(1.7rem,6.4vw,2.3rem);line-height:1.2;padding:1px 0;border-radius:6px
+  font-size:clamp(1.7rem,6.4vw,2.3rem);line-height:1.2;padding:2px 6px;margin:0 -6px;border-radius:10px
 }
 .field input::placeholder{color:var(--muted);opacity:.45}
 .unit{font-size:1rem;color:var(--muted);font-weight:600;white-space:nowrap}
@@ -149,10 +150,7 @@ footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
   <div class="err" id="err" role="status" aria-live="polite"></div>
 
   <div class="chips">
-    <button class="chip ghost" type="button" id="reset">Clear</button>
-    <button class="chip" type="button" id="p3">3&deg;</button>
-    <button class="chip" type="button" id="p5">5%</button>
-    <button class="chip" type="button" id="p318">318 ft/NM</button>
+    <button class="chip ghost" type="button" id="reset">Clear values</button>
   </div>
 
   <div class="label">Rate of climb / descent at other ground speeds</div>
@@ -164,7 +162,7 @@ footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
   </div>
 
   <footer>
-    gradient = tan(slope) &middot; ft/NM = gradient &times; 6076.12 &middot; ft/min = ft/NM &times; GS &divide; 60. Rule of thumb: ft/min &asymp; GS &times; gradient% &times; 1.01. Planning aid only; always use approved charts and procedures. Works offline once installed. V4
+    gradient = tan(slope) &middot; ft/NM = gradient &times; 6076.12 &middot; ft/min = ft/NM &times; GS &divide; 60. Rule of thumb: ft/min &asymp; GS &times; gradient% &times; 1.01. Planning aid only; always use approved charts and procedures. Works offline once installed. V5
   </footer>
 </div>
 
@@ -196,12 +194,20 @@ footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
     return s;
   }
   // size each input to its content so the unit sits right next to the number
+  var ruler = document.createElement('span');
+  ruler.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre';
+  document.body.appendChild(ruler);
   function fit(k){
-    var i = el[k];
-    var n = i.value.length || (i.placeholder||'0').length;
-    i.style.width = (n + 0.2) + 'ch';
+    var i = el[k], cs = getComputedStyle(i);
+    ruler.style.fontFamily = cs.fontFamily;
+    ruler.style.fontSize = cs.fontSize;
+    ruler.style.fontWeight = cs.fontWeight;
+    ruler.style.fontVariantNumeric = 'tabular-nums';
+    ruler.textContent = i.value || i.placeholder || '0';
+    i.style.width = (ruler.getBoundingClientRect().width + 13) + 'px';
   }
   function fitAll(){ all.forEach(fit); }
+  window.addEventListener('resize', fitAll);
 
   function setSrc(k){
     src = k;
@@ -270,12 +276,10 @@ footer{margin-top:14px;color:var(--muted);font-size:.78rem;line-height:1.5}
   });
 
   function preset(k,v){ el[k].value=v; setSrc(k); update(); }
-  document.getElementById('p3').onclick   = function(){ preset('deg','3'); };
-  document.getElementById('p5').onclick   = function(){ preset('pct','5'); };
-  document.getElementById('p318').onclick = function(){ preset('ftnm','318'); };
   document.getElementById('reset').onclick = function(){
     ids.forEach(function(i){ el[i].value=''; });
-    setSrc('pct'); update(); el.pct.focus();
+    setSrc('pct'); update();
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
   };
 
   // high contrast on/off (dark is the standard)
